@@ -13,6 +13,7 @@
 <!-- 统一线性图标符号库：通用轮廓，无外部依赖 -->
 <svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
     <symbol id="i-logo" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><path d="M17 13v8M13 17h8"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.5 2.95 6 6.6.95-4.78 4.65 1.13 6.57L12 17.6l-5.9 3.07 1.13-6.57L2.45 9.45l6.6-.95z"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
     <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1"/></symbol>
@@ -112,7 +113,13 @@
         </section>
     </main>
 
-    <footer class="footer">图正 VizFix · 由 料主（liaozhu913）制作</footer>
+    <footer class="footer">
+        图正 VizFix · 由 料主（liaozhu913）制作
+        <span class="footer-sep">·</span>
+        <a href="https://github.com/liaozhu913/vizfix" target="_blank" rel="noopener" title="查看项目源码">项目</a>
+        <span class="footer-sep">·</span>
+        <a class="footer-star" href="https://github.com/liaozhu913/vizfix/stargazers" target="_blank" rel="noopener" title="如果对你有帮助，欢迎点个 Star"><svg class="icon"><use href="#i-star"></use></svg>Star</a>
+    </footer>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
