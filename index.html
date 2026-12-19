@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="图正 VizFix：可视化修正 AI 生成的 HTML / SVG，轻松解决元素重叠、箭头错位、间距混乱，一键导出代码与图片。">
+    <title>图正 VizFix · AI 图形可视化修正台</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- 统一线性图标符号库：通用轮廓，无外部依赖 -->
+<svg class="svg-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-logo" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><path d="M17 13v8M13 17h8"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
+    <symbol id="i-sample" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16.5 19.7 19l2.3.7-2.3.7L19 23"/><path d="M5 2.5 5.7 5l2.3.7-2.3.7L5 9"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.2a3 3 0 0 1 5.8 1c0 2-2.8 2.6-2.8 4"/><path d="M12 17.5h.01"/></symbol>
+    <symbol id="i-marquee" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="4 3"/></symbol>
+    <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/></symbol>
+    <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m21 21-4.6-4.6"/><path d="M10.5 7.5v6M7.5 10.5h6"/></symbol>
+    <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m21 21-4.6-4.6"/><path d="M7.5 10.5h6"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3 3.7M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a10.4 10.4 0 0 0 4.1-.8"/><path d="m3 3 18 18"/><path d="M10 10a3 3 0 0 0 4 4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.8V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6.8l2 2.2H7z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-cursor" viewBox="0 0 24 24"><path d="m4 3 7.5 17 2.4-6.6L21 11z"/></symbol>
+</svg>
+
+<div class="app">
+    <header class="topbar">
+        <div class="brand" title="图正 VizFix · AI 图形可视化修正台">
+            <svg class="brand-mark"><use href="#i-logo"></use></svg>
+            <span class="brand-name">图正</span>
+            <span class="brand-en">VizFix</span>
+        </div>
+
+        <div class="top-actions">
+            <div class="action-group">
+                <button class="icon-btn" id="btn-undo" title="撤销 (Ctrl+Z)" aria-label="撤销"><svg class="icon"><use href="#i-undo"></use></svg></button>
+                <button class="icon-btn" id="btn-redo" title="重做 (Ctrl+Shift+Z)" aria-label="重做"><svg class="icon"><use href="#i-redo"></use></svg></button>
+            </div>
+            <span class="divider"></span>
+            <div class="action-group">
+                <button class="btn" id="btn-copy-code" title="复制修正后的代码"><svg class="icon"><use href="#i-copy"></use></svg><span class="btn-label">复制代码</span></button>
+                <button class="btn" id="btn-download-html" title="下载 HTML / SVG 源码"><svg class="icon"><use href="#i-code"></use></svg><span class="btn-label">下载源码</span></button>
+                <button class="btn" id="btn-download-png" title="导出 2 倍高清 PNG"><svg class="icon"><use href="#i-download"></use></svg><span class="btn-label">下载 PNG</span></button>
+                <button class="btn" id="btn-copy-image" title="复制图片到剪贴板"><svg class="icon"><use href="#i-image"></use></svg><span class="btn-label">复制图片</span></button>
+            </div>
+            <span class="divider"></span>
+            <div class="action-group">
+                <button class="btn" id="btn-sample" title="载入示例图形"><svg class="icon"><use href="#i-sample"></use></svg><span class="btn-label">示例</span></button>
+                <button class="icon-btn" id="btn-help" title="使用帮助与快捷键" aria-label="使用帮助"><svg class="icon"><use href="#i-help"></use></svg></button>
+            </div>
+        </div>
+    </header>
+
+    <main class="body">
+        <aside class="sidebar" id="sidebar">
+            <div class="tabs" role="tablist">
+                <button class="tab active" data-tab="source" role="tab">代码</button>
+                <button class="tab" data-tab="layers" role="tab">图层</button>
+                <button class="tab" data-tab="props" role="tab">属性</button>
+            </div>
+
+            <section class="pane active" id="pane-source">
+                <div class="pane-bar">
+                    <span id="source-status">修改会自动保存，刷新不丢失</span>
+                    <button class="mini" id="btn-apply" title="用左侧代码覆盖画布">应用</button>
+                </div>
+                <textarea id="source-input" spellcheck="false" placeholder="在这里粘贴 HTML 或 SVG 代码，然后点击「应用」…" aria-label="源码输入框"></textarea>
+            </section>
+
+            <section class="pane" id="pane-layers">
+                <div class="pane-bar"><span>元素列表 · 可选中被遮挡的元素</span></div>
+                <div id="layer-list" class="layer-list"></div>
+            </section>
+
+            <section class="pane" id="pane-props">
+                <div id="prop-editor" class="prop-editor"></div>
+            </section>
+        </aside>
+
+        <div class="resizer" id="resizer" title="拖动调整侧栏宽度"></div>
+
+        <section class="stage">
+            <div class="stage-bar">
+                <div class="zoom">
+                    <button class="icon-btn sm" id="btn-zoom-out" title="缩小" aria-label="缩小"><svg class="icon"><use href="#i-zoom-out"></use></svg></button>
+                    <span id="zoom-label">100%</span>
+                    <button class="icon-btn sm" id="btn-zoom-in" title="放大" aria-label="放大"><svg class="icon"><use href="#i-zoom-in"></use></svg></button>
+                </div>
+                <span class="divider"></span>
+                <button class="mini" id="btn-marquee-mode" title="框选模式：拖拽框选，Esc 退出"><svg class="icon"><use href="#i-marquee"></use></svg>框选</button>
+                <button class="mini active" id="btn-snap" title="端点吸附：拖动端点时对齐到其他元素的中点/角点；按住 Alt 临时关闭"><svg class="icon"><use href="#i-magnet"></use></svg>吸附</button>
+                <span class="tip">单击选中 · Ctrl/Shift 多选 · 空白处拖拽框选 · 方向键微调 · Ctrl+D 复制 · Delete 删除</span>
+            </div>
+            <div class="canvas-wrap" id="canvas-wrap">
+                <iframe id="stage-frame" title="实时预览画布" sandbox="allow-same-origin"></iframe>
+                <div class="canvas-empty" id="canvas-empty" hidden>
+                    <svg class="empty-mark"><use href="#i-cursor"></use></svg>
+                    <p class="empty-title">画布是空的</p>
+                    <p class="empty-desc">在左侧粘贴代码后点「应用」，或点顶部「示例」开始体验</p>
+                    <button class="btn" id="btn-empty-sample">载入示例</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">图正 VizFix · 由 料主（liaozhu913）制作</footer>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- 帮助抽屉 -->
+<div class="help-mask" id="help-mask" hidden></div>
+<aside class="help-panel" id="help-panel" hidden aria-label="使用帮助">
+    <div class="help-head">
+        <div>
+            <h2>使用帮助</h2>
+            <p>三步修好 AI 生成的图形</p>
+        </div>
+        <button class="icon-btn" id="btn-help-close" title="关闭" aria-label="关闭帮助"><svg class="icon"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="help-body">
+        <section class="help-sec">
+            <h3>快速开始</h3>
+            <ol class="steps">
+                <li><b>粘贴</b>：把 AI 生成的 HTML / SVG 贴进左侧「代码」，点「应用」。</li>
+                <li><b>调整</b>：在画布上点选元素拖拽；右侧「属性」里改字号、颜色、间距。</li>
+                <li><b>导出</b>：复制代码回项目，或下载 PNG / 复制图片。</li>
+            </ol>
+        </section>
+        <section class="help-sec">
+            <h3>选择与排列</h3>
+            <ul class="help-list">
+                <li>重叠元素：在同一位置<b>反复点击</b>可轮换选中。</li>
+                <li>多选：<b>Ctrl / Shift</b> 点击，或在空白处<b>拖拽框选</b>。</li>
+                <li>固定元素：点图层里的图钉，固定后不参与框选和拖动。</li>
+                <li>隐藏元素：点图层里的眼睛，隐藏后不参与框选。</li>
+                <li>多选后在「属性 → 对齐与分布」快速对齐、等距、设间距。</li>
+            </ul>
+        </section>
+        <section class="help-sec">
+            <h3>快捷键</h3>
+            <div class="keys">
+                <span>撤销 / 重做</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></span>
+                <span>复制 / 粘贴</span><span><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd></span>
+                <span>原位复制</span><span><kbd>Ctrl</kbd>+<kbd>D</kbd></span>
+                <span>全选</span><span><kbd>Ctrl</kbd>+<kbd>A</kbd></span>
+                <span>微调 / 大步移动</span><span><kbd>方向键</kbd> / <kbd>Shift</kbd>+<kbd>方向键</kbd></span>
+                <span>固定所选</span><span><kbd>P</kbd></span>
+                <span>删除</span><span><kbd>Delete</kbd></span>
+                <span>临时关闭吸附</span><span>拖动时按住 <kbd>Alt</kbd></span>
+                <span>取消选择 / 退出框选</span><span><kbd>Esc</kbd></span>
+            </div>
+        </section>
+        <p class="help-note">提示：所有修改都会实时写回左侧代码并保存在本机，刷新页面不会丢失。</p>
+    </div>
+</aside>
+
+<script src="html2canvas.min.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
