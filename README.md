@@ -119,3 +119,7 @@ MIT License © 2026 料主（liaozhu913）
 ---
 
 由 [料主（liaozhu913）](https://github.com/liaozhu913) 制作。
+
+**项目地址**：[github.com/liaozhu913/vizfix](https://github.com/liaozhu913/vizfix) · **在线体验**：[liaozhu913.github.io/vizfix](https://liaozhu913.github.io/vizfix/)
+
+如果这个项目帮你省下了反复「抽卡」的时间，欢迎去仓库点个 **Star** —— 你的支持是我继续完善的动力。
