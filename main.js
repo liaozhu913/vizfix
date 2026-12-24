@@ -211,7 +211,7 @@
             const k = Geo.kind(node);
             const s = { kind: k };
             const r = node.getBoundingClientRect();
-            s.w = r.width; s.h = r.height;
+            s.w = r.width / state.zoom; s.h = r.height / state.zoom;
             if (k === 'html') { const t = Geo.trans(node); s.x = t.x; s.y = t.y; }
             else if (k === 'svgBox' || k === 'svgText') { s.x = Geo.num(node, 'x'); s.y = Geo.num(node, 'y'); }
             else if (k === 'svgCircle' || k === 'svgEllipse') { s.x = Geo.num(node, 'cx'); s.y = Geo.num(node, 'cy'); }
@@ -271,7 +271,7 @@
             }
         },
         toUserDelta(node, dx, dy) {
-            if (node.namespaceURI !== 'http://www.w3.org/2000/svg') return { dx, dy };
+            if (node.namespaceURI !== 'http://www.w3.org/2000/svg') return { dx: dx / state.zoom, dy: dy / state.zoom };
             const m = node.getScreenCTM();
             if (!m) return { dx, dy };
             const inv = m.inverse();
@@ -421,6 +421,8 @@
                 [data-viz-pinned="1"] { outline:1px dashed #f59e0b !important; outline-offset:1px; }
                 [data-viz-pinned="1"]:hover { outline:1px dashed #f59e0b !important; }
                 #viz-marquee { position:fixed; border:1px solid #007aff; background:rgba(0,122,255,.08); pointer-events:none; z-index:2147483646; }
+                html.viz-ready body > :not(#viz-editor-style):not(#viz-overlay):not(#viz-marquee):not(#viz-snap-guide) { zoom: var(--viz-zoom, 1); }
+                html.viz-ready body > svg { max-width: calc(100% * var(--viz-zoom, 1)); }
             `;
             doc.head.appendChild(st);
         }
@@ -432,7 +434,15 @@
         doc.addEventListener('pointerup', onPointerUp, true);
         doc.addEventListener('scroll', updateOverlay, true);
         w().addEventListener('resize', updateOverlay);
+        applyZoomToFrame();
+    }
+
+    function applyZoomToFrame() {
+        const doc = d();
+        if (!doc) return;
+        doc.documentElement.style.setProperty('--viz-zoom', String(state.zoom));
         updateOverlay();
+        renderProps();
     }
 
     function mkBox(doc, cls, r) {
@@ -835,7 +845,8 @@
         pushHistory();
         state.selection.forEach(n => {
             const r = n.getBoundingClientRect();
-            Geo.setSize(n, kind === 'w' ? value : r.width, kind === 'h' ? value : r.height);
+            const ud = Geo.toUserDelta(n, r.width, r.height);
+            Geo.setSize(n, kind === 'w' ? value : ud.dx, kind === 'h' ? value : ud.dy);
         });
         if (skipProps) { updateOverlay(); syncAfterEdit(); } else refresh();
     }
@@ -962,10 +973,25 @@
 
     /* ---------- 属性面板 ---------- */
 
+    function zoomRootOf(node) {
+        const doc = d();
+        if (!doc || !node) return null;
+        let cur = node;
+        while (cur && cur.parentNode && cur.parentNode !== doc.body) cur = cur.parentNode;
+        return cur && cur.parentNode === doc.body ? cur : null;
+    }
+
     function rectInDoc(node) {
         const r = node.getBoundingClientRect();
         const vw = w();
-        return { x: r.left + (vw.scrollX || 0), y: r.top + (vw.scrollY || 0), w: r.width, h: r.height };
+        const z = state.zoom;
+        const root = zoomRootOf(node);
+        const rr = root ? root.getBoundingClientRect() : { left: 0, top: 0 };
+        return {
+            x: (r.left - rr.left) / z + rr.left + (vw.scrollX || 0),
+            y: (r.top - rr.top) / z + rr.top + (vw.scrollY || 0),
+            w: r.width / z, h: r.height / z
+        };
     }
 
     function numField(label, key, value, step = 1, placeholder) {
@@ -1134,21 +1160,23 @@
         if (key === 'pos-x' || key === 'pos-y') {
             const node = list[list.length - 1];
             const rr = rectInDoc(node);
-            const ud = Geo.toUserDelta(node, key === 'pos-x' ? Number(v) - rr.x : 0, key === 'pos-y' ? Number(v) - rr.y : 0);
+            const z = state.zoom;
+            const ud = Geo.toUserDelta(node, key === 'pos-x' ? (Number(v) - rr.x) * z : 0, key === 'pos-y' ? (Number(v) - rr.y) * z : 0);
             pushHistory();
             nudge(node, ud.dx, ud.dy);
         } else if (key === 'size-w' || key === 'size-h') {
             const node = list[list.length - 1];
             const cur = node.getBoundingClientRect();
-            const dw = key === 'size-w' ? Number(v) - cur.width : 0;
-            const dh = key === 'size-h' ? Number(v) - cur.height : 0;
+            const z = state.zoom;
+            const dw = key === 'size-w' ? (Number(v) - cur.width / z) * z : 0;
+            const dh = key === 'size-h' ? (Number(v) - cur.height / z) * z : 0;
             const ud = Geo.toUserDelta(node, dw, dh);
             pushHistory();
             Geo.resizeTo(node, Geo.snapshot(node), key === 'size-w' ? 'e' : 's', ud.dx, ud.dy);
         } else if (key === 'uniform-w' || key === 'uniform-h') {
             setUniformSize(key === 'uniform-w' ? 'w' : 'h', Number(v), true);
         } else if (key === 'spacing-h' || key === 'spacing-v') {
-            setSpacing(key === 'spacing-h' ? 'h' : 'v', Number(v), true);
+            setSpacing(key === 'spacing-h' ? 'h' : 'v', Number(v) * state.zoom, true);
         } else if (key === 'text') {
             pushHistory();
             list[list.length - 1].textContent = v;
@@ -1328,9 +1356,9 @@
     el.tabs.forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
 
     function setZoom(z) {
-        state.zoom = Math.min(2, Math.max(0.5, z));
-        el.frame.style.transform = 'scale(' + state.zoom + ')';
+        state.zoom = Math.min(2, Math.max(0.5, Math.round(z * 100) / 100));
         el.zoomLabel.textContent = Math.round(state.zoom * 100) + '%';
+        applyZoomToFrame();
     }
     $('#btn-zoom-in').addEventListener('click', () => setZoom(state.zoom + 0.1));
     $('#btn-zoom-out').addEventListener('click', () => setZoom(state.zoom - 0.1));
