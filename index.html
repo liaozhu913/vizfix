@@ -31,6 +31,7 @@
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.8V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6.8l2 2.2H7z"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
     <symbol id="i-cursor" viewBox="0 0 24 24"><path d="m4 3 7.5 17 2.4-6.6L21 11z"/></symbol>
+    <symbol id="i-popout" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
 </svg>
 
 <div class="app">
@@ -89,7 +90,7 @@
 
         <div class="resizer" id="resizer" title="拖动调整侧栏宽度"></div>
 
-        <section class="stage">
+        <section class="stage" id="stage">
             <div class="stage-bar">
                 <div class="zoom">
                     <button class="icon-btn sm" id="btn-zoom-out" title="缩小" aria-label="缩小"><svg class="icon"><use href="#i-zoom-out"></use></svg></button>
@@ -99,6 +100,8 @@
                 <span class="divider"></span>
                 <button class="mini" id="btn-marquee-mode" title="框选模式：拖拽框选，Esc 退出"><svg class="icon"><use href="#i-marquee"></use></svg>框选</button>
                 <button class="mini active" id="btn-snap" title="端点吸附：拖动端点时对齐到其他元素的中点/角点；按住 Alt 临时关闭"><svg class="icon"><use href="#i-magnet"></use></svg>吸附</button>
+                <span class="divider"></span>
+                <button class="mini" id="btn-popout" title="独立预览窗口：可拖到浏览器窗口外显示；关闭窗口自动回到页面"><svg class="icon"><use href="#i-popout"></use></svg>独立窗口</button>
                 <span class="tip">单击选中 · Ctrl/Shift 多选 · 空白处拖拽框选 · 方向键微调 · Ctrl+D 复制 · Delete 删除</span>
             </div>
             <div class="canvas-wrap" id="canvas-wrap">
@@ -111,6 +114,12 @@
                 </div>
             </div>
         </section>
+
+        <div class="stage-detached" id="stage-detached" hidden>
+            <svg class="icon"><use href="#i-popout"></use></svg>
+            <span>预览已移至独立窗口</span>
+            <button class="mini" id="btn-dock">收回预览</button>
+        </div>
     </main>
 
     <footer class="footer">
@@ -151,6 +160,7 @@
                 <li>固定元素：点图层里的图钉，固定后不参与框选和拖动。</li>
                 <li>隐藏元素：点图层里的眼睛，隐藏后不参与框选。</li>
                 <li>多选后在「属性 → 对齐与分布」快速对齐、等距、设间距。</li>
+                <li>独立窗口：点画布上方「独立窗口」，可把预览拖到浏览器窗口外；关闭该窗口自动归位。</li>
             </ul>
         </section>
         <section class="help-sec">

@@ -201,6 +201,12 @@ textarea.fld-input { resize: vertical; min-height: 48px; font-family: inherit; }
 .empty-title { color: var(--text); font-size: 14px; font-weight: 600; margin-top: 6px; }
 .empty-desc { font-size: 12px; line-height: 1.6; max-width: 320px; }
 .canvas-empty .btn { margin-top: 8px; }
+.stage-detached {
+    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+    color: var(--text-3); font-size: 12px; background: var(--bg-soft);
+}
+.stage-detached[hidden] { display: none; }
+.stage-detached .icon { width: 14px; height: 14px; }
 
 .footer {
     text-align: center; padding: 6px; font-size: 11px; color: var(--text-3);

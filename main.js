@@ -1,4 +1,4 @@
-/* 图正 VizFix — 可视化编辑器 v3.5 — 料主（liaozhu913） */
+/* 图正 VizFix — 可视化编辑器 v3.6 — 料主（liaozhu913） */
 (() => {
     'use strict';
 
@@ -25,9 +25,14 @@
         canvasEmpty: $('#canvas-empty'),
         helpPanel: $('#help-panel'),
         helpMask: $('#help-mask'),
+        stage: $('#stage'),
+        stageDetached: $('#stage-detached'),
+        popoutBtn: $('#btn-popout'),
+        dockBtn: $('#btn-dock'),
     };
 
     const STORAGE_KEY = 'html-visual-editor-v3-code';
+    const POPUP_GEO_KEY = 'vizfix-popup-geo';
 
     const state = {
         selection: [],
@@ -44,6 +49,10 @@
         snap: true,
         snapGuide: null,
         lastPick: { x: -1, y: -1, idx: 0 },
+        popup: null,
+        popupToast: null,
+        popupMonitor: null,
+        stageHome: null,
     };
 
     const isPinned = n => n && n.getAttribute && n.getAttribute('data-viz-pinned') === '1';
@@ -53,10 +62,15 @@
     const w = () => el.frame.contentWindow;
 
     function toast(msg) {
-        el.toast.textContent = msg;
-        el.toast.classList.add('show');
+        [el.toast, state.popupToast].forEach(node => {
+            if (!node) return;
+            node.textContent = msg;
+            node.classList.add('show');
+        });
         clearTimeout(toast.t);
-        toast.t = setTimeout(() => el.toast.classList.remove('show'), 1800);
+        toast.t = setTimeout(() => {
+            [el.toast, state.popupToast].forEach(node => node && node.classList.remove('show'));
+        }, 1800);
     }
 
     const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -432,6 +446,7 @@
         doc.addEventListener('pointerdown', onPointerDown, true);
         doc.addEventListener('pointermove', onPointerMove, true);
         doc.addEventListener('pointerup', onPointerUp, true);
+        doc.addEventListener('keydown', onKeyDown, true);
         doc.addEventListener('scroll', updateOverlay, true);
         w().addEventListener('resize', updateOverlay);
         applyZoomToFrame();
@@ -1401,7 +1416,125 @@
         document.addEventListener('mouseup', up);
     });
 
-    document.addEventListener('keydown', e => {
+    /* ---------- 独立预览窗口：同源弹窗迁入 stage，可拖出浏览器 ---------- */
+
+    function clampInt(v, min, max, fallback) {
+        const n = Math.round(Number(v));
+        if (!Number.isFinite(n)) return fallback;
+        return Math.min(max, Math.max(min, n));
+    }
+
+    function loadPopupGeo() {
+        try { return JSON.parse(localStorage.getItem(POPUP_GEO_KEY) || '{}') || {}; }
+        catch (err) { return {}; }
+    }
+
+    function savePopupGeo() {
+        const p = state.popup;
+        if (!p || p.closed) return;
+        try {
+            const geo = {
+                w: clampInt(p.outerWidth, 480, Math.max(480, screen.availWidth - 40), 960),
+                h: clampInt(p.outerHeight, 360, Math.max(360, screen.availHeight - 40), 700),
+                x: clampInt(p.screenX, 0, Math.max(0, screen.availWidth - 240), -1),
+                y: clampInt(p.screenY, 0, Math.max(0, screen.availHeight - 120), -1),
+            };
+            localStorage.setItem(POPUP_GEO_KEY, JSON.stringify(geo));
+        } catch (err) { /* 隐私模式下忽略 */ }
+    }
+
+    function dockStage() {
+        if (state.popupMonitor) { clearInterval(state.popupMonitor); state.popupMonitor = null; }
+        const home = state.stageHome;
+        if (home && home.parent && el.stage.parentNode !== home.parent) {
+            const next = home.next && home.next.parentNode === home.parent ? home.next : null;
+            home.parent.insertBefore(el.stage, next);
+        }
+        state.popup = null;
+        state.popupToast = null;
+        state.stageHome = null;
+        state.drag = null;
+        state.marquee = null;
+        if (el.stageDetached) el.stageDetached.hidden = true;
+        if (el.popoutBtn) el.popoutBtn.classList.remove('active');
+        updateOverlay();
+    }
+
+    function closePopupWindow() {
+        if (state.popup && !state.popup.closed) state.popup.close();
+        dockStage();
+    }
+
+    function openPopupWindow() {
+        if (state.popup && !state.popup.closed) { state.popup.focus(); return true; }
+        const geo = loadPopupGeo();
+        const wPx = clampInt(geo.w || 960, 480, Math.max(480, screen.availWidth - 40), 960);
+        const hPx = clampInt(geo.h || 700, 360, Math.max(360, screen.availHeight - 40), 700);
+        let feats = 'popup=yes,resizable=yes,scrollbars=no,location=no,toolbar=no,menubar=no,status=no,width=' + wPx + ',height=' + hPx;
+        const x = Number(geo.x), y = Number(geo.y);
+        if (Number.isFinite(x) && x >= 0 && x <= screen.availWidth - 240) feats += ',left=' + Math.round(x);
+        if (Number.isFinite(y) && y >= 0 && y <= screen.availHeight - 120) feats += ',top=' + Math.round(y);
+
+        const popup = window.open('', 'vizfix-preview-popup', feats);
+        if (!popup || popup.closed) {
+            toast('独立窗口被浏览器拦截，请允许弹窗后重试');
+            return false;
+        }
+        try {
+            const cssUrl = new URL('style.css', location.href).href;
+            popup.document.open();
+            popup.document.write('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>图正 VizFix · 独立预览窗口</title><link rel="stylesheet" href="' + cssUrl + '"><style>html,body{height:100%;}body{display:flex;flex-direction:column;overflow:hidden;}.stage{flex:1;min-height:0;}</style></head><body></body></html>');
+            popup.document.close();
+
+            const sprite = $('.svg-sprite');
+            if (sprite) popup.document.body.appendChild(sprite.cloneNode(true));
+            const pToast = popup.document.createElement('div');
+            pToast.id = 'popup-toast';
+            pToast.className = 'toast';
+            pToast.setAttribute('role', 'status');
+            popup.document.body.appendChild(pToast);
+
+            state.stageHome = { parent: el.stage.parentNode, next: el.stage.nextSibling };
+            state.popup = popup;
+            state.popupToast = pToast;
+            popup.document.body.appendChild(el.stage);
+            if (el.stageDetached) el.stageDetached.hidden = false;
+            el.popoutBtn.classList.add('active');
+
+            popup.document.addEventListener('keydown', onKeyDown);
+            popup.addEventListener('beforeunload', dockStage);
+            popup.addEventListener('unload', dockStage);
+            let geoSaveTimer = null;
+            popup.addEventListener('resize', () => {
+                clearTimeout(geoSaveTimer);
+                geoSaveTimer = setTimeout(savePopupGeo, 200);
+            });
+            state.popupMonitor = setInterval(() => {
+                if (!state.popup || state.popup.closed) dockStage();
+            }, 500);
+            setTimeout(() => { if (state.popup === popup) updateOverlay(); }, 0);
+            return true;
+        } catch (err) {
+            dockStage();
+            toast('无法打开独立窗口：' + (err.message || '浏览器限制'));
+            return false;
+        }
+    }
+
+    function togglePopupWindow() {
+        if (state.popup && !state.popup.closed) closePopupWindow();
+        else openPopupWindow();
+    }
+
+    el.popoutBtn.addEventListener('click', togglePopupWindow);
+    if (el.dockBtn) el.dockBtn.addEventListener('click', closePopupWindow);
+    window.addEventListener('beforeunload', () => {
+        if (state.popup && !state.popup.closed) state.popup.close();
+    });
+
+    function onKeyDown(e) {
+        if (e.__vizHandled) return;
+        e.__vizHandled = true;
         const tag = (e.target.tagName || '').toLowerCase();
         if (['input', 'textarea', 'select'].includes(tag)) return;
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
@@ -1446,7 +1579,8 @@
             updateOverlay();
             syncAfterEdit();
         }
-    });
+    }
+    document.addEventListener('keydown', onKeyDown);
 
     el.frame.addEventListener('load', () => { initFrame(); renderLayers(); renderProps(); updateHistoryButtons(); });
 
